@@ -4,7 +4,7 @@ services:
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "8989:8000"
     volumes:
       - ./backend/uploads:/app/uploads
       - ./backend/outputs:/app/outputs
@@ -13,18 +13,20 @@ services:
       - HTTPS_PROXY=${HTTPS_PROXY:-}
     restart: unless-stopped
 
+  # Frontend (simple HTML for now)
+  frontend:
+    image: nginx:alpine
+    ports:
+      - "8988:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+
   # Redis for future Celery integration (Phase 2)
   # redis:
   #   image: redis:7-alpine
   #   ports:
   #     - "6379:6379"
-  #   restart: unless-stopped
-
-  # Frontend (to be added in Phase 1)
-  # frontend:
-  #   build: ./frontend
-  #   ports:
-  #     - "3000:80"
-  #   depends_on:
-  #     - backend
   #   restart: unless-stopped

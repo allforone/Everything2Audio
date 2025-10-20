@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF2Audio - 文档转语音</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 40px;
+            font-size: 1.1em;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 60px 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9ff;
+            position: relative;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+        }
+
+        .upload-area.uploading {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        .loading-spinner {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        .upload-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .options {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .option-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        select, input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .convert-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            margin-top: 20px;
+        }
+
+        .convert-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .convert-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .progress {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #f0f0f0;
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+
+        .result {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            background: #f0f9ff;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .result h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .download-btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: background 0.3s ease;
+        }
+
+        .download-btn:hover {
+            background: #764ba2;
+        }
+
+        .file-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .file-info p {
+            margin: 5px 0;
+            color: #666;
+        }
+
+        .error {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            background: #fee;
+            border-left: 4px solid #f44;
+            border-radius: 8px;
+            color: #c33;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 PDF2Audio</h1>
+        <p class="subtitle">将文档转换为自然流畅的AI语音</p>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="loading-spinner" id="loadingSpinner">⏳</div>
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">点击或拖拽上传文档</div>
+            <div class="upload-hint">支持 PDF, DOCX, TXT, ePub 格式</div>
+            <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.epub">
+        </div>
+
+        <div class="file-info" id="fileInfo">
+            <p><strong>文件名:</strong> <span id="fileName"></span></p>
+            <p><strong>文本长度:</strong> <span id="textLength"></span> 字符</p>
+            <p><strong>文本预览:</strong></p>
+            <p id="textPreview" style="color: #999; font-size: 0.9em; margin-top: 5px;"></p>
+        </div>
+
+        <div class="options" id="options">
+            <div class="option-group">
+                <label for="voice">选择声音</label>
+                <select id="voice">
+                    <option value="zh-CN-XiaoxiaoNeural">晓晓 - 温柔自然 (默认)</option>
+                    <option value="zh-CN-XiaohanNeural" selected>晓涵 - 温暖深情 (推荐)</option>
+                    <option value="zh-CN-XiaoyiNeural">晓伊 - 活泼清晰</option>
+                    <option value="zh-CN-XiaomengNeural">晓梦 - 温和友好</option>
+                    <option value="zh-CN-XiaoxuanNeural">晓萱 - 成熟稳重</option>
+                </select>
+            </div>
+
+            <div class="option-group">
+                <label for="concurrent">并发数 (1-20)</label>
+                <input type="number" id="concurrent" value="15" min="1" max="20">
+            </div>
+
+            <button class="convert-btn" id="convertBtn">🎙️ 开始转换</button>
+        </div>
+
+        <div class="progress" id="progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="result" id="result">
+            <h3>✅ 转换完成！</h3>
+            <p style="margin-bottom: 15px;">您的音频文件已准备好下载</p>
+            <a href="#" class="download-btn" id="downloadBtn" download>⬇️ 下载音频</a>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8989/api';
+        let currentFileId = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const options = document.getElementById('options');
+        const convertBtn = document.getElementById('convertBtn');
+        const progress = document.getElementById('progress');
+        const progressFill = document.getElementById('progressFill');
+        const result = document.getElementById('result');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const errorDiv = document.getElementById('error');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+
+        // Upload area click
+        uploadArea.addEventListener('click', (e) => {
+            if (!uploadArea.classList.contains('uploading')) {
+                fileInput.click();
+            }
+        });
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload(files[0]);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileUpload(e.target.files[0]);
+            }
+        });
+
+        // Convert button
+        convertBtn.addEventListener('click', handleConvert);
+
+        async function handleFileUpload(file) {
+            console.log('开始上传文件:', file.name);
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Show loading state
+            uploadArea.classList.add('uploading');
+            loadingSpinner.style.display = 'block';
+            showError('');
+            result.style.display = 'none';
+            fileInfo.style.display = 'none';
+            options.style.display = 'none';
+
+            try {
+                console.log('发送请求到:', `${API_BASE}/upload/`);
+
+                const response = await fetch(`${API_BASE}/upload/`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                console.log('响应状态:', response.status);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('上传失败:', errorText);
+                    throw new Error(`上传失败 (${response.status}): ${errorText}`);
+                }
+
+                const data = await response.json();
+                console.log('上传成功:', data);
+
+                currentFileId = data.file_id;
+
+                // Show file info
+                document.getElementById('fileName').textContent = data.filename;
+                document.getElementById('textLength').textContent = data.text_length.toLocaleString();
+                document.getElementById('textPreview').textContent = data.text_preview;
+                fileInfo.style.display = 'block';
+                options.style.display = 'block';
+
+                // Success feedback
+                uploadArea.style.borderColor = '#52c41a';
+                setTimeout(() => {
+                    uploadArea.style.borderColor = '';
+                }, 2000);
+
+            } catch (error) {
+                console.error('上传错误:', error);
+                showError('上传失败: ' + error.message);
+            } finally {
+                // Hide loading state
+                uploadArea.classList.remove('uploading');
+                loadingSpinner.style.display = 'none';
+            }
+        }
+
+        async function handleConvert() {
+            if (!currentFileId) return;
+
+            const voice = document.getElementById('voice').value;
+            const concurrent = parseInt(document.getElementById('concurrent').value);
+
+            console.log('开始转换:', { fileId: currentFileId, voice, concurrent });
+
+            convertBtn.disabled = true;
+            convertBtn.textContent = '🔄 转换中...';
+            progress.style.display = 'block';
+            result.style.display = 'none';
+            showError('');
+
+            // Simulate progress animation
+            let progressValue = 0;
+            const progressInterval = setInterval(() => {
+                progressValue += Math.random() * 10;
+                if (progressValue >= 95) {
+                    progressValue = 95;
+                    clearInterval(progressInterval);
+                }
+                progressFill.style.width = progressValue + '%';
+                progressFill.textContent = Math.round(progressValue) + '%';
+            }, 500);
+
+            try {
+                console.log('发送转换请求...');
+
+                // Start conversion
+                const response = await fetch(`${API_BASE}/convert/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        file_id: currentFileId,
+                        engine: 'edge',
+                        voice: voice,
+                        rate: '+0%',
+                        max_concurrent: concurrent
+                    })
+                });
+
+                console.log('转换响应状态:', response.status);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('转换失败:', errorText);
+                    throw new Error(`转换失败 (${response.status}): ${errorText}`);
+                }
+
+                const data = await response.json();
+                console.log('转换成功:', data);
+
+                clearInterval(progressInterval);
+
+                // Update progress to 100%
+                progressFill.style.width = '100%';
+                progressFill.textContent = '100%';
+
+                // Show result
+                setTimeout(() => {
+                    progress.style.display = 'none';
+                    result.style.display = 'block';
+                    downloadBtn.href = `${API_BASE}/download/${currentFileId}`;
+                }, 500);
+
+            } catch (error) {
+                console.error('转换错误:', error);
+                clearInterval(progressInterval);
+                showError('转换失败: ' + error.message);
+                progress.style.display = 'none';
+            } finally {
+                convertBtn.disabled = false;
+                convertBtn.textContent = '🎙️ 开始转换';
+            }
+        }
+
+        function showError(message) {
+            if (message) {
+                errorDiv.textContent = message;
+                errorDiv.style.display = 'block';
+            } else {
+                errorDiv.style.display = 'none';
+            }
+        }
+
+        // Simulate progress (since we don't have WebSocket yet)
+        function simulateProgress() {
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress >= 90) {
+                    progress = 90;
+                    clearInterval(interval);
+                }
+                progressFill.style.width = progress + '%';
+                progressFill.textContent = Math.round(progress) + '%';
+            }, 500);
+        }
+    </script>
+</body>
+</html>
